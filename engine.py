@@ -1,24 +1,47 @@
 
+import os
+import platform
 import subprocess
 from pathlib import Path
 
-# エンジンの保存場所
+
+# =========================================================
+# 基本設定
+# =========================================================
+
 BASE_DIR = Path(__file__).resolve().parent
 ENGINE_DIR = BASE_DIR / "engine"
-ENGINE_PATH = ENGINE_DIR / "YaneuraOu_NNUE_halfKP256-V830Git_ZEN2.exe"
+
+if platform.system() == "Windows":
+    ENGINE_PATH = (
+        ENGINE_DIR /
+        "YaneuraOu_NNUE_halfKP256-V830Git_ZEN2.exe"
+    )
+else:
+    ENGINE_PATH = ENGINE_DIR / "YaneuraOu"
 
 
-def get_candidates(position, movetime_ms=1000, multipv=10):
-    """
-    YaneuraOuから複数の候補手を取得する。
-    position: "startpos" または "sfen ..."
-    multipv: 候補手の数
-    """
+# =========================================================
+# エンジンの存在確認
+# =========================================================
 
+def check_engine():
     if not ENGINE_PATH.exists():
         raise FileNotFoundError(
             f"エンジンが見つかりません: {ENGINE_PATH}"
         )
+
+    if platform.system() != "Windows":
+        ENGINE_PATH.chmod(ENGINE_PATH.stat().st_mode | 0o111)
+
+
+# =========================================================
+# 候補手取得
+# =========================================================
+
+def get_candidates(position, movetime_ms=1000, multipv=10):
+
+    check_engine()
 
     process = subprocess.Popen(
         [str(ENGINE_PATH)],
@@ -110,14 +133,19 @@ def get_candidates(position, movetime_ms=1000, multipv=10):
 
     finally:
         if process.poll() is None:
-            send("quit")
-            process.wait(timeout=5)
+            try:
+                send("quit")
+                process.wait(timeout=5)
+            except Exception:
+                process.kill()
+                process.wait()
 
+
+# =========================================================
+# 最善手取得（互換性維持）
+# =========================================================
 
 def get_bestmove(position, movetime_ms=1000):
-    """
-    従来の機能との互換性を維持する。
-    """
 
     candidates = get_candidates(
         position,
