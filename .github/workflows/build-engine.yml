@@ -1,0 +1,61 @@
+name: Build Linux YaneuraOu
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-engine.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang lld git python3
+
+      - name: Get YaneuraOu source
+        run: |
+          git clone --depth 1 https://github.com/yaneurao/YaneuraOu.git /tmp/YaneuraOu
+
+      - name: Prepare evaluation file
+        run: |
+          NN_FILE=$(find eval -type f -name "nn.bin" -print -quit)
+          if [ -z "$NN_FILE" ]; then
+            echo "nn.bin was not found in eval"
+            exit 1
+          fi
+          cp "$NN_FILE" /tmp/YaneuraOu/source/nn.bin
+
+      - name: Build Linux engine
+        run: |
+          cd /tmp/YaneuraOu/source
+          make clean YANEURAOU_EDITION=YANEURAOU_ENGINE_NNUE
+          make -j2 tournament \
+            COMPILER=clang++ \
+            YANEURAOU_EDITION=YANEURAOU_ENGINE_NNUE \
+            ENGINE_NAME=YaneuraOu \
+            TARGET_CPU=SSE42 \
+            EVAL_EMBEDDING=ON
+
+      - name: Save Linux engine
+        run: |
+          mkdir -p engine
+          cp /tmp/YaneuraOu/source/YaneuraOu-by-gcc engine/YaneuraOu
+          chmod +x engine/YaneuraOu
+
+      - name: Upload Linux engine to repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add engine/YaneuraOu
+          git commit -m "Add Linux YaneuraOu engine" || exit 0
+          git push
