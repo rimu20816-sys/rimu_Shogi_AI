@@ -1,3 +1,4 @@
+
 name: Build Linux YaneuraOu
 
 on:
@@ -26,13 +27,19 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/yaneurao/YaneuraOu.git /tmp/YaneuraOu
 
-      - name: Prepare evaluation file
+      - name: Find and prepare evaluation file
         run: |
-          NN_FILE=$(find eval -type f -name "nn.bin" -print -quit)
+          echo "Searching for nn.bin..."
+          NN_FILE=$(find . -type f -name "nn.bin" -print -quit)
+
           if [ -z "$NN_FILE" ]; then
-            echo "nn.bin was not found in eval"
+            echo "ERROR: nn.bin was not found in this GitHub repository."
+            echo "Repository files:"
+            find . -maxdepth 4 -type f | head -200
             exit 1
           fi
+
+          echo "Found: $NN_FILE"
           cp "$NN_FILE" /tmp/YaneuraOu/source/nn.bin
 
       - name: Build Linux engine
